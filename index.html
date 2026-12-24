@@ -121,7 +121,9 @@
     background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;
   }
 
-  .bar{height:6px;background:var(--bar-bg);border-radius:999px;overflow:hidden;margin:0 2px 12px}
+  .bar{height:6px;background:var(--bar-bg);border-radius:999px;overflow:visible;margin:0 2px 12px;position:relative}
+  .bar.seek{cursor:pointer;touch-action:none}
+  .bar.seek::before{content:"";position:absolute;left:0;right:0;top:-11px;bottom:-11px;cursor:pointer}
   .bar > i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .35s ease}
 
   .sec-pill{
@@ -967,6 +969,74 @@
   var barWrap  = document.getElementById("barWrap");
   var idx = 0, score = 0, answered = false, answers = [];
 
+  // ---- حفظ الموقع والتنقل من الشريط ----
+  var PROG_KEY = "alikhlf_quiz_progress";
+  var seekEnabled = false, seeking = false, skipSave = false;
+  function saveProgress(){
+    if (skipSave) return;
+    try{
+      localStorage.setItem(PROG_KEY, JSON.stringify({ v:1, idx:idx, score:score, answers:answers }));
+    }catch(e){}
+  }
+  function clearProgress(){ try{ localStorage.removeItem(PROG_KEY); }catch(e){} }
+  function restoreProgress(){
+    try{
+      var raw = localStorage.getItem(PROG_KEY);
+      if (!raw) return false;
+      var o = JSON.parse(raw);
+      if (!o || o.v !== 1) return false;
+      if (typeof o.idx !== "number" || o.idx < 0 || o.idx >= QS.length) return false;
+      var a = o.answers || {}, arr = [];
+      for (var k in a){
+        if (!a.hasOwnProperty(k)) continue;
+        var i = +k, rec = a[k];
+        if (i >= 0 && i < QS.length && rec && typeof rec.pick === "number") arr[i] = { pick: rec.pick, ok: !!rec.ok };
+      }
+      idx = o.idx;
+      score = (typeof o.score === "number" && o.score >= 0 ? o.score : 0);
+      answers = arr;
+      return true;
+    }catch(e){ return false; }
+  }
+  function seekEnabledSet(on){
+    seekEnabled = on;
+    if (on) barWrap.classList.add("seek"); else barWrap.classList.remove("seek");
+  }
+  function barSeek(clientX){
+    if (!seekEnabled) return;
+    var r = barWrap.getBoundingClientRect();
+    if (!r.width) return;
+    var f = (r.right - clientX) / r.width;   // الصفحة RTL: الشريط بيتملى من اليمين
+    if (f < 0) f = 0;
+    if (f > 1) f = 1;
+    var target = Math.floor(f * QS.length);
+    if (target > QS.length - 1) target = QS.length - 1;
+    if (target === idx) return;
+    idx = target;
+    skipSave = true;
+    renderQuestion();
+    skipSave = false;
+  }
+  barWrap.addEventListener("pointerdown", function(e){
+    if (!seekEnabled) return;
+    seeking = true;
+    if (barWrap.setPointerCapture){ try{ barWrap.setPointerCapture(e.pointerId); }catch(err){} }
+    barSeek(e.clientX);
+    e.preventDefault();
+  });
+  barWrap.addEventListener("pointermove", function(e){
+    if (!seeking) return;
+    barSeek(e.clientX);
+    e.preventDefault();
+  });
+  function endSeek(){
+    if (!seeking) return;
+    seeking = false;
+    saveProgress();
+  }
+  window.addEventListener("pointerup", endSeek);
+  window.addEventListener("pointercancel", endSeek);
+
   function el(tag, cls, text){
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -985,6 +1055,7 @@
   }
 
   function renderIntro(){
+    seekEnabledSet(false);
     barEl.style.width = "0%";
 
     screenEl.innerHTML = "";
@@ -1056,13 +1127,14 @@
     card.appendChild(actions);
 
     screenEl.appendChild(card);
+    seekEnabledSet(true);
+    var rec = answers[idx];
+    if (rec){ answered = true; applyAnswer(rec.pick, false); }
+    saveProgress();
   }
 
-  function choose(i){
-    if (answered) return;
-    answered = true;
+  function applyAnswer(i, focusNext){
     var item = QS[idx];
-    answers[idx] = { pick: i, ok: (i === item.a) };
     var opts = screenEl.querySelectorAll(".opt");
     var fb = document.getElementById("fb");
 
@@ -1074,7 +1146,6 @@
     opts[item.a].querySelector(".mark").textContent = "✓";
 
     if (i === item.a){
-      score += PER;
       fb.className = "fb show ok";
       fb.innerHTML = "<b>إجابة صحيحة</b> · +٢";
     } else {
@@ -1084,8 +1155,19 @@
       fb.innerHTML = "<b>إجابة غير صحيحة</b> · الإجابة الصحيحة: " + KEYS[item.a] + ") " + esc(item.o[item.a]);
     }
 
-    document.getElementById("next").disabled = false;
-    document.getElementById("next").focus({preventScroll:true});
+    var nx = document.getElementById("next");
+    nx.disabled = false;
+    if (focusNext) nx.focus({preventScroll:true});
+  }
+
+  function choose(i){
+    if (answered) return;
+    answered = true;
+    var item = QS[idx];
+    answers[idx] = { pick: i, ok: (i === item.a) };
+    if (i === item.a) score += PER;
+    applyAnswer(i, true);
+    saveProgress();
   }
 
   function goNext(){
@@ -1097,6 +1179,7 @@
   }
 
   function renderTransition(){
+    seekEnabledSet(false);
     showChrome(false);
     barEl.style.width = (TF_START / QS.length * 100) + "%";
 
@@ -1201,6 +1284,8 @@
   }
 
   function renderResult(){
+    seekEnabledSet(false);
+    clearProgress();
     barEl.style.width = "100%";
     showChrome(true);
     countEl.textContent = "النتيجة";
@@ -1238,7 +1323,11 @@
     screenEl.appendChild(renderReview());
   }
 
-  renderIntro();
+  if (restoreProgress()){
+    renderQuestion();
+  } else {
+    renderIntro();
+  }
 })();
 </script>
 </body>
