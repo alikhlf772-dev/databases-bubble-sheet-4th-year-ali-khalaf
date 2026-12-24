@@ -1289,9 +1289,16 @@
     barEl.style.width = "100%";
     showChrome(true);
     countEl.textContent = "النتيجة";
-    var p = Math.round(score / TOTAL * 100);
+
+    // النتيجة بتتحسب على الأسئلة اللي اتجاوبت بس
+    var answeredCount = 0, correctCount = 0, qi;
+    for (qi = 0; qi < QS.length; qi++){
+      if (answers[qi]){ answeredCount++; if (answers[qi].ok) correctCount++; }
+    }
+    var p = answeredCount ? Math.round(correctCount / answeredCount * 100) : 0;
     var msg;
-    if (p === 100)    msg = "ممتاز! كل الإجابات صح.";
+    if (!answeredCount) msg = "لسه مفيش أسئلة اتجاوبت.";
+    else if (p === 100) msg = "ممتاز! كل الإجابات صح.";
     else if (p >= 80) msg = "ممتاز! نتيجة عالية جدًا.";
     else if (p >= 60) msg = "جيد، محتاج مراجعة بسيطة.";
     else if (p >= 40) msg = "محتاج مراجعة تانية للموضوع.";
@@ -1306,7 +1313,8 @@
     rin.appendChild(el("span","pctv", pct(p)));
     ring.appendChild(rin);
     card.appendChild(ring);
-    card.appendChild(el("p","scoreline", d(score) + " / " + d(TOTAL)));
+    card.appendChild(el("p","scoreline", d(correctCount) + " / " + d(answeredCount)));
+    card.appendChild(el("p","msg", "جاوبت " + d(answeredCount) + " من " + d(QS.length) + " سؤال"));
     card.appendChild(el("p","msg", msg));
 
     var actions = el("div","actions");
