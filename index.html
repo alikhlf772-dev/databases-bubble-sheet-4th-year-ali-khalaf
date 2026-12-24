@@ -239,6 +239,37 @@
   .nameinput:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,111,102,.12)}
   .nameinput.err{border-color:var(--bad)}
   .who{font-size:15px;color:var(--muted);margin:0 0 2px}
+
+  /* ---- مراجعة آخر الاختبار ---- */
+  .review{margin-top:14px;text-align:right;padding:20px 16px 18px}
+  .rv-h{font-size:19px;font-weight:800;margin:0 0 10px}
+  .rv-sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 4px}
+  .rv-pill{display:inline-flex;align-items:center;gap:6px;font-size:14.5px;font-weight:700;
+    border-radius:999px;padding:4px 12px;border:1px solid var(--line);background:var(--opt-bg)}
+  .rv-pill.ok{background:var(--good-soft);color:var(--good-key-ink);border-color:var(--good-line)}
+  .rv-pill.no{background:var(--bad-soft);color:var(--bad-key-ink);border-color:var(--bad-line)}
+  .rv-t{font-size:16.5px;font-weight:800;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+  .rv-t .n{font-weight:700;font-size:14px;color:var(--muted)}
+  .rv-t.no{color:var(--bad)}
+  .rv-t.ok{color:var(--good)}
+  .rv-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .rv-item{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--opt-bg)}
+  .rv-item.no{border-color:var(--bad-line);background:var(--bad-soft)}
+  .rv-q{font-size:15.5px;font-weight:600;line-height:1.75;margin:0 0 7px}
+  .rv-q .num{color:var(--accent);font-weight:700;margin-inline-end:5px}
+  .rv-line{font-size:14.5px;line-height:1.7;display:flex;gap:7px;align-items:flex-start}
+  .rv-line + .rv-line{margin-top:4px}
+  .rv-line b{flex:none;font-weight:700}
+  .rv-line.good{color:var(--good-key-ink)}
+  .rv-line.bad{color:var(--bad-key-ink)}
+  .rv-line span{flex:1;min-width:0}
+  .rv-empty{font-size:15.5px;color:var(--muted);margin:0}
+  .rv-toggle{width:100%;text-align:right;font:inherit;font-weight:700;font-size:15.5px;
+    background:var(--opt-bg);color:var(--accent);border:1.5px solid var(--line);
+    border-radius:12px;padding:11px 13px;cursor:pointer;min-height:46px}
+  .rv-toggle:active{transform:translateY(1px)}
+  .rv-body{margin-top:10px}
+  .rv-body[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -934,7 +965,7 @@
   var countEl  = document.getElementById("count");
   var barEl    = document.getElementById("bar");
   var barWrap  = document.getElementById("barWrap");
-  var idx = 0, score = 0, answered = false;
+  var idx = 0, score = 0, answered = false, answers = [];
 
   function el(tag, cls, text){
     var e = document.createElement(tag);
@@ -970,7 +1001,7 @@
     var b = el("button","btn", "ابدأ");
     b.type = "button";
     b.addEventListener("click", function(){
-      idx = 0;
+      idx = 0; score = 0; answers = [];
       renderQuestion();
       window.scrollTo({top:0,behavior:"smooth"});
     });
@@ -1031,6 +1062,7 @@
     if (answered) return;
     answered = true;
     var item = QS[idx];
+    answers[idx] = { pick: i, ok: (i === item.a) };
     var opts = screenEl.querySelectorAll(".opt");
     var fb = document.getElementById("fb");
 
@@ -1085,6 +1117,89 @@
     screenEl.appendChild(card);
   }
 
+  function ansLabel(item, i){
+    if (item.tf) return (i === 0 ? "صح" : "خطأ");
+    return KEYS[i] + ") " + item.o[i];
+  }
+
+  function rvItem(n, item, rec){
+    var li = el("li", "rv-item " + (rec.ok ? "ok" : "no"));
+    var q = el("div", "rv-q");
+    q.appendChild(el("span", "num", d(n) + "."));
+    q.appendChild(document.createTextNode(item.q));
+    li.appendChild(q);
+
+    if (!rec.ok){
+      var bad = el("div", "rv-line bad");
+      bad.appendChild(el("b", null, "✗"));
+      bad.appendChild(el("span", null, "إجابتك: " + ansLabel(item, rec.pick)));
+      li.appendChild(bad);
+    }
+
+    var good = el("div", "rv-line good");
+    good.appendChild(el("b", null, "✓"));
+    good.appendChild(el("span", null, (rec.ok ? "إجابتك: " : "الصح: ") + ansLabel(item, item.a)));
+    li.appendChild(good);
+    return li;
+  }
+
+  function renderReview(){
+    var wrong = [], right = [], i;
+    for (i = 0; i < QS.length; i++){
+      if (!answers[i]) continue;
+      if (answers[i].ok) right.push(i); else wrong.push(i);
+    }
+
+    var card = el("section", "card review");
+    card.appendChild(el("h2", "rv-h", "مراجعة إجاباتك"));
+
+    var sum = el("div", "rv-sum");
+    sum.appendChild(el("span", "rv-pill ok", "✓ صح: " + d(right.length)));
+    sum.appendChild(el("span", "rv-pill no", "✗ غلط: " + d(wrong.length)));
+    card.appendChild(sum);
+
+    var h1 = el("h3", "rv-t no");
+    h1.appendChild(document.createTextNode("الأسئلة اللي حليتها غلط"));
+    h1.appendChild(el("span", "n", "(" + d(wrong.length) + ")"));
+    card.appendChild(h1);
+
+    if (!wrong.length){
+      card.appendChild(el("p", "rv-empty", "مفيش ولا سؤال غلط، كل إجاباتك صح."));
+    } else {
+      var ol1 = el("ol", "rv-list");
+      wrong.forEach(function(k){ ol1.appendChild(rvItem(k + 1, QS[k], answers[k])); });
+      card.appendChild(ol1);
+    }
+
+    var h2 = el("h3", "rv-t ok");
+    h2.appendChild(document.createTextNode("الأسئلة اللي حليتها صح"));
+    h2.appendChild(el("span", "n", "(" + d(right.length) + ")"));
+    card.appendChild(h2);
+
+    if (!right.length){
+      card.appendChild(el("p", "rv-empty", "مفيش ولا سؤال صح."));
+    } else {
+      var openTxt  = "اعرض الأسئلة الصح (" + d(right.length) + ")";
+      var closeTxt = "اخفي الأسئلة الصح (" + d(right.length) + ")";
+      var toggle = el("button", "rv-toggle", openTxt);
+      toggle.type = "button";
+      var body = el("div", "rv-body");
+      body.hidden = true;
+      var ol2 = el("ol", "rv-list");
+      right.forEach(function(k){ ol2.appendChild(rvItem(k + 1, QS[k], answers[k])); });
+      body.appendChild(ol2);
+      toggle.addEventListener("click", function(){
+        var wasOpen = !body.hidden;
+        body.hidden = wasOpen;
+        toggle.textContent = wasOpen ? openTxt : closeTxt;
+      });
+      card.appendChild(toggle);
+      card.appendChild(body);
+    }
+
+    return card;
+  }
+
   function renderResult(){
     barEl.style.width = "100%";
     showChrome(true);
@@ -1113,13 +1228,14 @@
     var again = el("button","btn ghost","أعد الاختبار");
     again.type = "button";
     again.addEventListener("click", function(){
-      idx = 0; score = 0;
+      idx = 0; score = 0; answers = [];
       renderIntro();
       window.scrollTo({top:0,behavior:"smooth"});
     });
     actions.appendChild(again);
     card.appendChild(actions);
     screenEl.appendChild(card);
+    screenEl.appendChild(renderReview());
   }
 
   renderIntro();
