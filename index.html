@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f6f66">
+<meta name="theme-color" content="#0e1211">
 <title>اختبار قواعد البيانات Database</title>
 <meta name="description" content="٤٤٨ سؤال اختيار من متعدد وصح وخطأ في مادة قواعد البيانات، مع النتيجة وإعادة الاختبار.">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon.png">
@@ -117,7 +117,10 @@
   .bar{height:6px;background:var(--bar-bg);border-radius:999px;overflow:visible;margin:0 2px 12px;position:relative}
   .bar.seek{cursor:pointer;touch-action:none}
   .bar.seek::before{content:"";position:absolute;left:0;right:0;top:-11px;bottom:-11px;cursor:pointer}
-  .bar > i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .35s ease}
+  .bar > i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .35s ease;position:relative}
+  .bar-dot{position:absolute;left:0;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--card);box-shadow:0 1px 4px rgba(0,0,0,.28)}
+  .bar:not(.seek) .bar-dot{display:none}
 
   .sec-pill{
     display:none;align-items:center;gap:7px;margin:0 2px 10px;
@@ -277,7 +280,7 @@
     <div class="brand"><span class="dot"></span><b>اختبار قواعد البيانات Database</b></div>
     <div class="count" id="count">١٦ سؤال</div>
   </header>
-  <div class="bar" id="barWrap"><i id="bar"></i></div>
+  <div class="bar" id="barWrap"><i id="bar"><b class="bar-dot" aria-hidden="true"></b></i></div>
 
   <main id="screen"></main>
 </div>
@@ -295,16 +298,6 @@
   var TF = ["صح", "خطأ"];
   var TFV = ["✓", "✘"];
   var KEYS = ["أ","ب","ج","د"];
-  var rootEl = document.documentElement;
-  var mq = window.matchMedia("(prefers-color-scheme: dark)");
-  function paintTheme(t){
-    rootEl.setAttribute("data-theme", t);
-    var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute("content", t === "dark" ? "#0e1211" : "#0f6f66");
-  }
-  paintTheme(mq.matches ? "dark" : "light");
-  mq.addEventListener("change", function(e){ paintTheme(e.matches ? "dark" : "light"); });
-
   var NAME_KEY = "alikhlf_quiz_name";
   function storedName(){ try { return localStorage.getItem(NAME_KEY) || ""; } catch(e){ return ""; } }
 
